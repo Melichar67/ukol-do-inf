@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkers Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .player-status {
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: #f0f0f0;
+        }
+
+        .player-status.white {
+            background: #e8e8e8;
+            color: #333;
+        }
+
+        .player-status.red {
+            background: #ffe0e0;
+            color: #cc0000;
+        }
+
+        .player-status.active {
+            background: #ffeb3b;
+            box-shadow: 0 0 10px rgba(255, 235, 59, 0.5);
+        }
+
+        .board-container {
+            display: inline-block;
+            border: 5px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            gap: 0;
+            background: #333;
+        }
+
+        .square {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 30px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+
+        .square.light {
+            background: #f0d9b5;
+        }
+
+        .square.dark {
+            background: #b58863;
+        }
+
+        .square.valid-move {
+            background: #5ba3ff;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        .square:hover {
+            transform: scale(1.05);
+        }
+
+        .piece {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .piece.white {
+            background: linear-gradient(135deg, #fff 0%, #e0e0e0 100%);
+            border: 3px solid #999;
+            color: #333;
+        }
+
+        .piece.red {
+            background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+            border: 3px solid #990000;
+            color: white;
+        }
+
+        .piece.king::after {
+            content: '♛';
+            font-size: 20px;
+        }
+
+        .piece.selected {
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .btn-reset {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-undo {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-undo:hover {
+            background: #e68900;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .message {
+            font-size: 1.2em;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            min-height: 30px;
+            font-weight: bold;
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            gap: 20px;
+        }
+
+        .stat-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            flex: 1;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CHECKERS</h1>
+        
+        <div class="game-info">
+            <div class="player-status white" id="whiteStatus">White: 12</div>
+            <div id="turnStatus" class="player-status white active">White's Turn</div>
+            <div class="player-status red" id="redStatus">Red: 12</div>
+        </div>
+
+        <div class="board-container">
+            <div class="board" id="board"></div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">White Pieces</div>
+                <div class="stat-value" id="whitePieces">12</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Red Pieces</div>
+                <div class="stat-value" id="redPieces">12</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Moves Made</div>
+                <div class="stat-value" id="moveCount">0</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-reset" onclick="game.reset()">New Game</button>
+            <button class="btn-undo" onclick="game.undo()">Undo</button>
+        </div>
+
+        <div class="message" id="message">White's turn - Select a piece to move</div>
+    </div>
+
+    <script>
+        class CheckersGame {
+            constructor() {
+                this.board = Array(8).fill(null).map(() => Array(8).fill(null));
+                this.currentPlayer = 'white';
+                this.selectedPiece = null;
+                this.validMoves = [];
+                this.moveCount = 0;
+                this.history = [];
+                this.init();
+                this.render();
+            }
+
+            init() {
+                for (let row = 0; row < 3; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        if ((row + col) % 2 === 1) {
+                            this.board[row][col] = { type: 'red', isKing: false };
+                        }
+                    }
+                }
+
+                for (let row = 5; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        if ((row + col) % 2 === 1) {
+                            this.board[row][col] = { type: 'white', isKing: false };
+                        }
+                    }
+                }
+            }
+
+            getValidMoves(row, col) {
+                const piece = this.board[row][col];
+                if (!piece) return [];
+
+                let moves = [];
+                const isKing = piece.isKing;
+                const isWhite = piece.type === 'white';
+
+                const directions = [];
+                if (isWhite || isKing) directions.push([-1, -1], [-1, 1]);
+                if (!isWhite || isKing) directions.push([1, -1], [1, 1]);
+
+                for (let [dr, dc] of directions) {
+                    const newRow = row + dr;
+                    const newCol = col + dc;
+                    if (this.isValidPos(newRow, newCol) && !this.board[newRow][newCol]) {
+                        moves.push([newRow, newCol]);
+                    }
+                }
+
+                const jumps = this.getJumps(row, col);
+                moves.push(...jumps);
+
+                return moves;
+            }
+
+            getJumps(row, col) {
+                const piece = this.board[row][col];
+                let jumps = [];
+                const isKing = piece.isKing;
+                const isWhite = piece.type === 'white';
+
+                const directions = [];
+                if (isWhite || isKing) directions.push([-1, -1], [-1, 1]);
+                if (!isWhite || isKing) directions.push([1, -1], [1, 1]);
+
+                for (let [dr, dc] of directions) {
+                    const overRow = row + dr;
+                    const overCol = col + dc;
+                    const landRow = row + 2 * dr;
+                    const landCol = col + 2 * dc;
+
+                    if (this.isValidPos(overRow, overCol) && this.isValidPos(landRow, landCol)) {
+                        const overPiece = this.board[overRow][overCol];
+                        const landPiece = this.board[landRow][landCol];
+
+                        if (overPiece && overPiece.type !== piece.type && !landPiece) {
+                            jumps.push([landRow, landCol]);
+                        }
+                    }
+                }
+
+                return jumps;
+            }
+
+            isValidPos(row, col) {
+                return row >= 0 && row < 8 && col >= 0 && col < 8;
+            }
+
+            selectPiece(row, col) {
+                const piece = this.board[row][col];
+                if (!piece || piece.type !== this.currentPlayer) {
+                    this.message('Invalid selection!');
+                    return;
+                }
+
+                this.selectedPiece = [row, col];
+                this.validMoves = this.getValidMoves(row, col);
+                this.render();
+            }
+
+            movePiece(toRow, toCol) {
+                if (!this.selectedPiece) return;
+
+                const [fromRow, fromCol] = this.selectedPiece;
+                const moves = this.validMoves.map(m => m.join(','));
+
+                if (!moves.includes(`${toRow},${toCol}`)) {
+                    this.message('Invalid move!');
+                    return;
+                }
+
+                this.history.push(JSON.parse(JSON.stringify(this.board)));
+
+                const piece = this.board[fromRow][fromCol];
+
+                if (Math.abs(toRow - fromRow) === 2) {
+                    const captureRow = (fromRow + toRow) / 2;
+                    const captureCol = (fromCol + toCol) / 2;
+                    this.board[captureRow][captureCol] = null;
+                }
+
+                this.board[toRow][toCol] = piece;
+                this.board[fromRow][fromCol] = null;
+
+                if ((toRow === 0 && piece.type === 'white') || (toRow === 7 && piece.type === 'red')) {
+                    piece.isKing = true;
+                }
+
+                this.selectedPiece = null;
+                this.validMoves = [];
+                this.moveCount++;
+                this.switchPlayer();
+                this.checkWinCondition();
+                this.render();
+            }
+
+            switchPlayer() {
+                this.currentPlayer = this.currentPlayer === 'white' ? 'red' : 'white';
+            }
+
+            checkWinCondition() {
+                const redCount = this.countPieces('red');
+                const whiteCount = this.countPieces('white');
+
+                if (redCount === 0) {
+                    this.message('White wins! Red has no pieces left!');
+                    return true;
+                }
+                if (whiteCount === 0) {
+                    this.message('Red wins! White has no pieces left!');
+                    return true;
+                }
+
+                if (!this.hasValidMoves(this.currentPlayer)) {
+                    const winner = this.currentPlayer === 'white' ? 'Red' : 'White';
+                    this.message(`${winner} wins!`);
+                    return true;
+                }
+
+                return false;
+            }
+
+            countPieces(type) {
+                let count = 0;
+                for (let row = 0; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        if (this.board[row][col] && this.board[row][col].type === type) {
+                            count++;
+                        }
+                    }
+                }
+                return count;
+            }
+
+            hasValidMoves(type) {
+                for (let row = 0; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        if (this.board[row][col] && this.board[row][col].type === type) {
+                            if (this.getValidMoves(row, col).length > 0) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            message(text) {
+                document.getElementById('message').textContent = text;
+            }
+
+            reset() {
+                this.board = Array(8).fill(null).map(() => Array(8).fill(null));
+                this.currentPlayer = 'white';
+                this.selectedPiece = null;
+                this.validMoves = [];
+                this.moveCount = 0;
+                this.history = [];
+                this.init();
+                this.message("New game started!");
+                this.render();
+            }
+
+            undo() {
+                if (this.history.length === 0) {
+                    this.message('No moves to undo!');
+                    return;
+                }
+
+                this.board = this.history.pop();
+                this.switchPlayer();
+                this.moveCount--;
+                this.selectedPiece = null;
+                this.validMoves = [];
+                this.render();
+            }
+
+            render() {
+                const boardElement = document.getElementById('board');
+                boardElement.innerHTML = '';
+
+                for (let row = 0; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        const isLight = (row + col) % 2 === 0;
+                        const square = document.createElement('div');
+                        square.className = `square ${isLight ? 'light' : 'dark'}`;
+
+                        if (this.validMoves.some(m => m[0] === row && m[1] === col)) {
+                            square.classList.add('valid-move');
+                        }
+
+                        const piece = this.board[row][col];
+                        if (piece) {
+                            const pieceDiv = document.createElement('div');
+                            pieceDiv.className = `piece ${piece.type}${piece.isKing ? ' king' : ''}`;
+                            if (this.selectedPiece && this.selectedPiece[0] === row && this.selectedPiece[1] === col) {
+                                pieceDiv.classList.add('selected');
+                            }
+                            square.appendChild(pieceDiv);
+                        }
+
+                        square.onclick = () => {
+                            if (piece && piece.type === this.currentPlayer) {
+                                this.selectPiece(row, col);
+                            } else if (this.validMoves.some(m => m[0] === row && m[1] === col)) {
+                                this.movePiece(row, col);
+                            }
+                        };
+
+                        boardElement.appendChild(square);
+                    }
+                }
+
+                const turnStatus = document.getElementById('turnStatus');
+                turnStatus.className = `player-status ${this.currentPlayer} active`;
+                turnStatus.textContent = `${this.currentPlayer}'s Turn`;
+
+                document.getElementById('whitePieces').textContent = this.countPieces('white');
+                document.getElementById('redPieces').textContent = this.countPieces('red');
+                document.getElementById('moveCount').textContent = this.moveCount;
+                document.getElementById('whiteStatus').textContent = `White: ${this.countPieces('white')}`;
+                document.getElementById('redStatus').textContent = `Red: ${this.countPieces('red')}`;
+            }
+        }
+
+        let game = new CheckersGame();
+    </script>
+</body>
+</html>
